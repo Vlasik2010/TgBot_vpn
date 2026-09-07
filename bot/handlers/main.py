@@ -620,6 +620,10 @@ async def show_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await query.answer()
     
     keyboard = [
+        [
+            InlineKeyboardButton("📄 Политика конфиденциальности", url=Config.PRIVACY_POLICY_URL),
+            InlineKeyboardButton("📜 Пользовательское соглашение", url=Config.USER_AGREEMENT_URL)
+        ],
         [InlineKeyboardButton(get_message('btn_support'), callback_data='support')],
         [InlineKeyboardButton(get_message('btn_main_menu'), callback_data='main_menu')]
     ]

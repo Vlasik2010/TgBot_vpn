@@ -46,6 +46,10 @@ class Config:
     # Support Configuration
     SUPPORT_USERNAME = os.getenv('SUPPORT_USERNAME')
     SUPPORT_CHAT_ID = os.getenv('SUPPORT_CHAT_ID')
+
+    # Legal information
+    PRIVACY_POLICY_URL = os.getenv('PRIVACY_POLICY_URL', 'https://example.com/privacy-policy')
+    USER_AGREEMENT_URL = os.getenv('USER_AGREEMENT_URL', 'https://example.com/user-agreement')
     
     @classmethod
     def validate(cls):
