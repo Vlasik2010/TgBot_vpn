@@ -120,7 +120,7 @@ class Payment(Base):
     amount = Column(Integer, nullable=False)  # Amount in kopecks
     currency = Column(String(3), default='RUB')
     plan_type = Column(String(50), nullable=False)
-    payment_method = Column(String(50))  # yoomoney, qiwi, crypto
+    payment_method = Column(String(50))  # yoomoney, platega, crypto
     payment_id = Column(String(255))  # External payment ID
     payment_url = Column(String(500))  # Payment URL for user
     status = Column(String(20), default='pending')  # pending, completed, failed, cancelled

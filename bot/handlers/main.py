@@ -323,8 +323,8 @@ async def process_payment(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         context.user_data['payment_id'] = payment.id
         
         keyboard = [
+            [InlineKeyboardButton("💳 Оплатить сейчас", url=payment_data['payment_url'])],
             [InlineKeyboardButton("🔄 Проверить платеж", callback_data=f'verify_payment_{payment.id}')],
-            [InlineKeyboardButton("💳 Новый счет", callback_data=f'plan_{plan_type}')],
             [InlineKeyboardButton(get_message('btn_main_menu'), callback_data='main_menu')]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)

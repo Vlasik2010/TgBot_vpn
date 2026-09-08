@@ -7,7 +7,7 @@ import json
 import requests
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
-from urllib.parse import urlencode
+from uuid import uuid4
 
 from bot.config.settings import Config
 
@@ -93,59 +93,81 @@ class YooMoneyPayment:
             return 'unknown'
 
 
-class QiwiPayment:
-    """QIWI payment processor"""
+class PlategaPayment:
+    """Platega payment processor"""
     
     def __init__(self):
-        self.token = Config.QIWI_TOKEN
-        self.base_url = "https://api.qiwi.com"
+        self.merchant_id = Config.PLATEGA_MERCHANT_ID
+        self.secret = Config.PLATEGA_SECRET
+        self.payment_method = Config.PLATEGA_PAYMENT_METHOD
+        self.base_url = "https://app.platega.io"
     
     def create_payment(self, amount: int, order_id: str, description: str) -> Dict[str, Any]:
-        """Create QIWI payment"""
+        """Create a Platega transaction and return its checkout URL."""
         try:
-            url = f"{self.base_url}/partner/bill/v1/bills/{order_id}"
+            url = f"{self.base_url}/transaction/process"
+            transaction_id = str(uuid4())
             
             data = {
-                'amount': {
-                    'currency': 'RUB',
-                    'value': f"{amount / 100:.2f}"
+                'command': 'Payment',
+                'paymentMethod': self.payment_method,
+                'id': transaction_id,
+                'paymentDetails': {
+                    'amount': amount / 100,
+                    'currency': 'RUB'
                 },
-                'comment': description,
-                'expirationDateTime': (datetime.utcnow() + timedelta(minutes=15)).isoformat() + 'Z',
-                'customer': {},
-                'customFields': {}
+                'description': description,
+                'return': 'https://t.me/xasshiro_bot',
+                'failedUrl': 'https://t.me/xasshiro_bot',
+                'payload': order_id
             }
             
             headers = {
-                'Authorization': f'Bearer {self.token}',
+                'X-MerchantId': str(self.merchant_id),
+                'X-Secret': str(self.secret),
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
             }
             
-            response = requests.put(url, json=data, headers=headers, timeout=10)
-            response.raise_for_status()
+            response = requests.post(url, json=data, headers=headers, timeout=15)
+            if response.status_code >= 400:
+                logger.error(
+                    "Platega API rejected payment: status=%s body=%s",
+                    response.status_code,
+                    response.text[:500],
+                )
+                raise PaymentError(
+                    f"Platega отклонила запрос (HTTP {response.status_code})"
+                )
             
             result = response.json()
-            return {
-                'payment_id': result['billId'],
-                'payment_url': result['payUrl'],
-                'amount': amount,
-                'expires_at': datetime.utcnow() + timedelta(minutes=15)
-            }
+            try:
+                return {
+                    'payment_id': result['transactionId'],
+                    'payment_url': result['redirect'],
+                    'amount': amount,
+                    'expires_at': datetime.utcnow() + timedelta(minutes=15)
+                }
+            except KeyError as e:
+                logger.error("Unexpected Platega response: %s", response.text[:500])
+                raise PaymentError("Platega вернула неожиданный ответ") from e
             
+        except PaymentError:
+            raise
         except requests.RequestException as e:
-            logger.error(f"QIWI API error: {e}")
-            raise PaymentError("Ошибка подключения к QIWI")
+            logger.error(f"Platega network error: {e}")
+            raise PaymentError("Ошибка подключения к Platega")
         except Exception as e:
-            logger.error(f"QIWI payment creation error: {e}")
-            raise PaymentError("Ошибка создания платежа QIWI")
+            logger.error(f"Platega payment creation error: {e}")
+            raise PaymentError("Ошибка создания платежа Platega")
     
     def check_payment(self, payment_id: str) -> str:
-        """Check QIWI payment status"""
+        """Check Platega transaction status."""
         try:
-            url = f"{self.base_url}/partner/bill/v1/bills/{payment_id}"
+            url = f"{self.base_url}/transaction/{payment_id}"
             headers = {
-                'Authorization': f'Bearer {self.token}',
+                'X-MerchantId': str(self.merchant_id),
+                'X-Secret': str(self.secret),
                 'Accept': 'application/json'
             }
             
@@ -153,17 +175,17 @@ class QiwiPayment:
             response.raise_for_status()
             
             result = response.json()
-            status = result.get('status', {}).get('value', 'unknown')
+            status = str(result.get('status', 'unknown')).upper()
             
-            if status == 'PAID':
+            if status in ['PAID', 'CONFIRMED', 'SUCCESS', 'COMPLETED']:
                 return 'completed'
-            elif status in ['REJECTED', 'EXPIRED']:
+            elif status in ['REJECTED', 'EXPIRED', 'FAILED', 'CANCELED', 'CANCELLED']:
                 return 'failed'
             else:
                 return 'pending'
                 
         except Exception as e:
-            logger.error(f"QIWI payment check error: {e}")
+            logger.error(f"Platega payment check error: {e}")
             return 'unknown'
 
 
@@ -274,7 +296,11 @@ class PaymentManager:
     
     def __init__(self):
         self.yoomoney = YooMoneyPayment() if Config.YOOMONEY_TOKEN else None
-        self.qiwi = QiwiPayment() if Config.QIWI_TOKEN else None
+        self.platega = (
+            PlategaPayment()
+            if Config.PLATEGA_MERCHANT_ID and Config.PLATEGA_SECRET
+            else None
+        )
         self.cryptomus = CryptomusPayment() if Config.CRYPTOMUS_API_KEY else None
     
     def create_payment(self, method: str, amount: int, order_id: str, description: str) -> Dict[str, Any]:
@@ -282,8 +308,8 @@ class PaymentManager:
         try:
             if method == 'yoomoney' and self.yoomoney:
                 return self.yoomoney.create_payment(amount, order_id, description)
-            elif method == 'qiwi' and self.qiwi:
-                return self.qiwi.create_payment(amount, order_id, description)
+            elif method == 'platega' and self.platega:
+                return self.platega.create_payment(amount, order_id, description)
             elif method == 'crypto' and self.cryptomus:
                 return self.cryptomus.create_payment(amount, order_id, description)
             else:
@@ -300,8 +326,8 @@ class PaymentManager:
         try:
             if method == 'yoomoney' and self.yoomoney:
                 return self.yoomoney.check_payment(payment_id)
-            elif method == 'qiwi' and self.qiwi:
-                return self.qiwi.check_payment(payment_id)
+            elif method == 'platega' and self.platega:
+                return self.platega.check_payment(payment_id)
             elif method == 'crypto' and self.cryptomus:
                 return self.cryptomus.check_payment(payment_id)
             else:
@@ -316,8 +342,8 @@ class PaymentManager:
         methods = []
         if self.yoomoney:
             methods.append('yoomoney')
-        if self.qiwi:
-            methods.append('qiwi')
+        if self.platega:
+            methods.append('platega')
         if self.cryptomus:
             methods.append('crypto')
         return methods
