@@ -94,9 +94,9 @@ def create_application() -> Application:
     application.add_handler(CallbackQueryHandler(main_menu, pattern='^main_menu$'))
     
     # Admin handlers
-    application.add_handler(CallbackQueryHandler(admin_callback_handler, pattern='^admin_'))
     application.add_handler(CallbackQueryHandler(admin_back_to_panel, pattern='^admin_back$'))
     application.add_handler(CallbackQueryHandler(admin_broadcast_confirm, pattern='^admin_broadcast_confirm$'))
+    application.add_handler(CallbackQueryHandler(admin_callback_handler, pattern='^admin_'))
     
     # Broadcast message handler (for admins)
     application.add_handler(MessageHandler(

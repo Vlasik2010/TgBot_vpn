@@ -20,7 +20,9 @@ class Config:
     
     # Payment Settings
     YOOMONEY_TOKEN = os.getenv('YOOMONEY_TOKEN')
-    QIWI_TOKEN = os.getenv('QIWI_TOKEN')
+    PLATEGA_MERCHANT_ID = os.getenv('PLATEGA_MERCHANT_ID')
+    PLATEGA_SECRET = os.getenv('PLATEGA_SECRET')
+    PLATEGA_PAYMENT_METHOD = int(os.getenv('PLATEGA_PAYMENT_METHOD', 2))
     CRYPTOMUS_API_KEY = os.getenv('CRYPTOMUS_API_KEY')
     CRYPTOMUS_MERCHANT_ID = os.getenv('CRYPTOMUS_MERCHANT_ID')
     
@@ -46,6 +48,10 @@ class Config:
     # Support Configuration
     SUPPORT_USERNAME = os.getenv('SUPPORT_USERNAME')
     SUPPORT_CHAT_ID = os.getenv('SUPPORT_CHAT_ID')
+
+    # Legal information
+    PRIVACY_POLICY_URL = os.getenv('PRIVACY_POLICY_URL', 'https://example.com/privacy-policy')
+    USER_AGREEMENT_URL = os.getenv('USER_AGREEMENT_URL', 'https://example.com/user-agreement')
     
     @classmethod
     def validate(cls):
@@ -100,10 +106,10 @@ PAYMENT_METHODS = {
         'emoji': '💳',
         'description': 'Банковские карты, электронные кошельки'
     },
-    'qiwi': {
-        'name': 'QIWI',
-        'emoji': '🥝',
-        'description': 'QIWI кошелек, банковские карты'
+    'platega': {
+        'name': 'Platega',
+        'emoji': '💳',
+        'description': 'СБП и банковские карты'
     },
     'crypto': {
         'name': 'Криптовалюты',
